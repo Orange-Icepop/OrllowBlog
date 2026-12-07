@@ -81,6 +81,10 @@ scxctl switch --sched bpfland --mode gaming
 
 我使用的笔记本为联想拯救者，有一个很方便的功能是可以通过 `Fn + Q` 来快速切换电源模式。在Linux下，这个功能由`power-profiles-daemon`承担，可以通过监听它的D-Bus消息来获知系统电源模式修改事件，并通过解析事件内容来对应地修改调度器的工作模式。完整的Python代码如下：
 
+{% note warning %}
+调度器工作模式切换有边际效应，在ppd省电模式下切换到调度器的powersave有可能在对续航无明显影响的情况下显著降低操作流畅度，请酌情使用。
+{% endnote %}
+
 ```python /usr/local/bin/ppd-watcher.py
 #!/usr/bin/env python3
 import gi
