@@ -1,5 +1,5 @@
 ---
-title: sched-ext在不同电源模式下的切换方法
+title: sched-ext使用入门与PPD协同指南
 categories:
   - 系统
 tags:
