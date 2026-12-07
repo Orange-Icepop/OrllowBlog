@@ -1,15 +1,15 @@
 ---
 title: 'Linux个人AUR,GitHub,Flatpak加速进阶配置'
 categories:
-  - 系统
+- 系统
 tags:
-  - Linux
-  - ArchLinux
-  - 代理
-  - mihomo
-  - AUR
-  - Flatpak
-  - GitHub
+- Linux
+- ArchLinux
+- 代理
+- mihomo
+- AUR
+- Flatpak
+- GitHub
 abbrlink: e6260061
 date: 2026-10-23 00:31:31
 ---
@@ -27,6 +27,7 @@ GitHub的加速是老生常谈的问题了，除了教育网内部有专门的�
 但是话又说回来了，授人以鱼不如授人以渔，与其用着别人的加速节点，不如自己部署一个加速节点，既不抢带宽，又不薅慷慨的人的羊毛。其中，最好的方案是使用Cloudflare Workers。Cloudflare作为路人皆知的互联网大善人，Workers有每天10万次的免费请求额度，可以执行很多简单的TypeScript代码，而且使用的是Cloudflare的全球边缘节点，速度虽然肯定比不上国内CDN，但是相比直连肯定稳定得多，并且带宽大部分情况下能吃满几MB/s。
 
 {% note warning %}
+
 ### 关于Cloudflare的服务条款对于代理的限制
 
 Cloudflare在2025年12月3日的[用户协议](https://www.cloudflare.com/terms/)第2.2.1款中新增了(j)条，原话是：
@@ -97,53 +98,78 @@ POST https://aur.archlinux.org/<pkgbase>/git-upload-pack
 对于http资源请求，可以通过修改`/etc/makepkg.conf`来指定调用的命令。我编写了一个脚本来将指向GitHub的资源从上一节里讲到的代理站下载：
 
 ```sh
-#! /bin/bash
-# 该脚本用于处理yay/paru安装软件时，由github下载缓慢甚至无法下载的问题
-# 检测域名是不是github相关域名，如果是，则在 https://github.com 前添加镜像网站前缀
-# 采用wget2代替curl进行8线程下载
-{
-    proxy_url="<你在上一节里配置/找到的代理站>"
-    # 提取协议、域名和路径部分
-    protocol=$(echo $2 | cut -f1 -d':')
-    domain=$(echo $2 | cut -f3 -d'/')
-    path=$(echo $2 | cut -f4- -d'/')
+#!/usr/bin/env bash
+# 用法: ghproxy.sh <保存位置> <URL>
+# 换下载器：把末尾 gh_dl_* 那几行里不需要的注释掉，只留一个。
 
-    case "$domain" in
-        "github.com"|"gist.github.com"|"raw.githubusercontent.com")
-            # 排除 commit 路径
-            if [[ $path =~ ^[^/]+/[^/]+/commit/ ]]; then
-                url=$2
-            else
-                # 在原始URL前添加镜像前缀
-                url="https://$proxy_url/$2"
-                unset http_proxy https_proxy all_proxy
-                unset HTTP_PROXY HTTPS_PROXY ALL_PROXY
-            fi
+proxy_url="<你在上一节里配置/找到的代理站>"
+
+# ------------------------------------------------------------------
+# URL 拼接
+# ------------------------------------------------------------------
+# GitHub 域名套镜像前缀，其余原样返回。
+
+gh_url() {
+    local url=$1 domain path
+
+    domain=$(printf '%s' "$url" | cut -d/ -f3)
+    path=$(printf '%s' "$url" | cut -d/ -f4-)
+
+    case $domain in
+        github.com|gist.github.com|raw.githubusercontent.com)
+            [[ $path =~ ^[^/]+/[^/]+/commit/ ]] && { printf '%s\n' "$url"; return; }
+            printf 'https://%s/%s\n' "$proxy_url" "$url"
             ;;
         *)
-            url=$2
+            printf '%s\n' "$url"
             ;;
     esac
-
-    echo "Original URL: $2"
-    echo "Downloading from: $url"
-    echo "Saving to: $1"
-    echo "----------------------------------------"
-
-    # 使用wget2进行多线程下载并显示进度
-    /usr/bin/wget2 --max-threads 16 --progress bar --report-speed bytes -O $1 "$url"
-
-    # 检查axel退出状态
-    if [ $? -eq 0 ]; then
-        echo "Download completed successfully!"
-    else
-        echo "Download failed!"
-        exit 1
-    fi
 }
-```
 
-我原本用的是axel来下载，但是似乎在处理某些资源的时候和代理站八字不合，导致文件大小会有微小出入，通不过资源检查，无奈只能改用[wget2](https://github.com/rockdaboot/wget2)。wget2可以从AUR安装。
+# ------------------------------------------------------------------
+# 下载器
+# ------------------------------------------------------------------
+# 每个函数收 (保存位置, URL)，函数自己负责处理如何传递给下载器。
+
+gh_dl_axel() {
+    axel -n 8 -a -o "$1" "$2"
+}
+
+gh_dl_aria2() {
+    aria2c --split=8 --max-connection-per-server=8 --min-split-size=1M \
+           --continue=true --allow-overwrite=true --auto-file-renaming=false \
+           --file-allocation=none \
+           --show-console-readout=true --summary-interval=0 --truncate-console-readout=true \
+           --dir="$(dirname -- "$1")" --out="$(basename -- "$1")" \
+           "$2"
+}
+
+gh_dl_curl() {
+    curl -fL --retry 3 --connect-timeout 15 --progress-bar -C - -o "$1" "$2"
+}
+
+gh_dl_wget() {
+    wget -c --tries=3 --timeout=30 --progress=bar:force -O "$1" "$2"
+}
+
+# ------------------------------------------------------------------
+# 主流程
+# ------------------------------------------------------------------
+[ $# -eq 2 ] || { printf 'usage: %s <out> <url>\n' "$0" >&2; exit 2; }
+
+out=$1
+url=$(gh_url "$2")
+
+# 套了镜像就走直连，别绕回代理
+[ "$url" = "$2" ] || unset http_proxy https_proxy all_proxy no_proxy \
+                             HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY
+
+#gh_dl_axel "$out" "$url"
+gh_dl_aria2 "$out" "$url"
+# gh_dl_curl  "$out" "$url"
+# gh_dl_wget  "$out" "$url"
+
+```
 
 然后：
 
