@@ -220,4 +220,25 @@ sudo flatpak remote-modify flathub --url=https://mirrors.cernet.edu.cn/flathub
 - DOMAIN-SUFFIX,flathub.org,PROXY
 ```
 
-将`PROXY`换成你配置里面的代理节点。理想状况下，这将使appsteam的更新时间缩短到10秒左右。
+将`PROXY`换成你配置里面的代理节点。
+
+由于在系统级安装情况下，flatpak的元数据更新会交给`flatpak-system-helper.service`进行处理，因此在shell中设置的代理变量不会生效，需要修改service文件加入代理变量。
+
+以drop-in方式编辑`flatpak-system-helper.service`：
+
+```sh
+sudo systemctl edit flatpak-system-helper.service
+```
+
+```systemd
+### Editing /etc/systemd/system/flatpak-system-helper.service.d/override.conf
+### Anything between here and the comment below will become the contents of the drop-in file
+
+[Service]
+Environment="http_proxy=http://127.0.0.1:7890"
+Environment="https_proxy=http://127.0.0.1:7890"
+
+### Edits below this comment will be discarded
+```
+
+理想状况下，这将使appsteam的更新时间缩短到10秒左右。

@@ -167,7 +167,7 @@ sudo pacman -S python-dbus python-gobject
 
 然后编写systemd单元：
 
-```ini /etc/systemd/system/ppd-watcher.service
+```systemd /etc/systemd/system/ppd-watcher.service
 [Unit]
 Description=Watch power profile changes and switch bpfland scheduler
 After=power-profiles-daemon.service

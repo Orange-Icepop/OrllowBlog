@@ -43,7 +43,7 @@ sudo chmod 600 /etc/samba/nas-credentials
 
 以下为示例文件。`Description` `What` `Where` 等参数与文件名均需按照你自己的情况填写。
 
-```ini /etc/systemd/system/mnt-nas.mount
+```systemd /etc/systemd/system/mnt-nas.mount
 [Unit]
 Description=SMB Share //192.168.1.100/share
 After=network-online.target
@@ -56,7 +56,7 @@ Type=cifs
 Options=credentials=/etc/samba/nas-credentials,uid=1000,gid=1000,vers=3.0,_netdev,rsize=1048576,wsize=1048576
 ```
 
-```ini /etc/systemd/system/mnt-nas.automount
+```systemd /etc/systemd/system/mnt-nas.automount
 [Unit]
 Description=Automount for SMB Share
 
