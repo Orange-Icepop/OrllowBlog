@@ -1,6 +1,5 @@
 ---
 title: Reaper Linux安装中文语言包并解决字体缺失问题
-date: 2026-12-09T17:06:32+08:00
 categories:
   - 软件
 tags:
@@ -8,6 +7,8 @@ tags:
   - Reaper
   - DAW
   - 字体
+abbrlink: f7e1839b
+date: 2026-12-09 09:06:32
 ---
 
 Reaper有官方Linux版本，但是默认是英文。本文章将介绍如何对其进行汉化，并解决在汉化后中文文本变成方块（字体缺失）的问题。
@@ -38,7 +39,6 @@ Reaper有官方Linux版本，但是默认是英文。本文章将介绍如何对
    <string>Noto Sans CJK SC</string>
   </edit>
  </match>
- <dir>~/.local/share/fonts</dir>
 </fontconfig>
 ```
 
